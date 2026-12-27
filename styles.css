@@ -192,3 +192,24 @@ td.date input { font-size: 13px; }
 
 /* hidden must win over display:flex etc. */
 [hidden] { display: none !important; }
+
+/* ---------- what was submitted ---------- */
+.detail-row td {
+  background: #FBF9F5;
+  border-top: 0;
+  padding: 14px 18px 18px;
+}
+.answers {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.answers dt { color: var(--ink-soft); font-weight: 600; }
+.answers dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .answers { grid-template-columns: 1fr; gap: 2px; }
+  .answers dd { margin-bottom: 10px; }
+}
