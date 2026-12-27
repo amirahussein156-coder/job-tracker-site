@@ -217,3 +217,21 @@ td.date input { font-size: 13px; }
 .cv-line { margin: 12px 0 0; font-size: 13px; }
 .cv-link { color: var(--purple); font-weight: 600; text-decoration: underline; }
 .cv-link:hover { color: var(--ink); }
+
+/* ---------- actions column ---------- */
+tbody td.actions { width: 1%; white-space: nowrap; text-align: right; }
+tbody td.actions .btn-icon { display: inline-block; vertical-align: middle; }
+tbody td.actions .btn-icon + .btn-icon { margin-left: 2px; }
+
+/* ---------- password fallback ---------- */
+.pw-fallback { margin: 14px 0 0; }
+.pw-fallback summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--purple);
+  padding: 4px 0;
+}
+.pw-fallback[open] summary { margin-bottom: 8px; }
+.pw-fallback .auth-form { margin-top: 2px; }
+.cv-link { text-underline-offset: 3px; }
