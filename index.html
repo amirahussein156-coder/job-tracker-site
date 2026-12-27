@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Job tracker</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">JT</span>
+      <span class="brand-name">Job tracker</span>
+    </div>
+    <div class="who" id="who" hidden>
+      <span id="who-email" class="who-email"></span>
+      <button type="button" class="btn btn-quiet" id="sign-out">Sign out</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- 1. Not connected ------------------------------------------------ -->
+  <section id="setup" class="card" hidden>
+    <p class="eyebrow">Not connected yet</p>
+    <h1>This tracker needs its Supabase project.</h1>
+    <p class="lede">
+      The two values in <code>config.js</code> are empty, so the app has nothing to talk to
+      and shows nothing rather than pretending it saved. Five steps, about five minutes.
+    </p>
+    <ol class="steps">
+      <li>Create a project at <a href="https://supabase.com/dashboard" target="_blank" rel="noopener">supabase.com/dashboard</a>. Any region close to you; the free plan is enough.</li>
+      <li>Open <strong>SQL Editor</strong>, paste the contents of <code>supabase/schema.sql</code> from this repo, run it.</li>
+      <li>Open <strong>Project Settings &rarr; API</strong> and copy the <strong>Project URL</strong> and the <strong>anon public</strong> key.</li>
+      <li>Open <code>config.js</code> in this repo, paste those two values, commit.</li>
+      <li>In <strong>Authentication &rarr; URL Configuration</strong>, set <strong>Site URL</strong> to this site's address (see <code>README.md</code>), then reload this page.</li>
+    </ol>
+    <p class="muted">
+      Optional: run <code>supabase/seed.sql</code> to add the three applications from 27 Dec.
+      Full instructions are in <code>README.md</code>.
+    </p>
+  </section>
+
+  <!-- 2. Signed out --------------------------------------------------- -->
+  <section id="auth" class="card auth-card" hidden>
+    <p class="eyebrow">Private</p>
+    <h1>Sign in with your email</h1>
+    <p class="lede">
+      No password. Type the email you applied with, then open the link it sends you.
+      Only that signed-in account can read or change these rows.
+    </p>
+    <form id="auth-form" class="auth-form" novalidate>
+      <label for="email">Email</label>
+      <div class="auth-row">
+        <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        <button type="submit" class="btn btn-primary" id="send-link">Send sign-in link</button>
+      </div>
+    </form>
+    <p class="auth-note" id="auth-note" role="status" aria-live="polite"></p>
+    <p class="muted small">
+      First time? The link creates the account the first time it is used.
+      If no email arrives, the project's built-in sender may be rate-limited; see
+      <code>README.md</code>.
+    </p>
+  </section>
+
+  <!-- 3. The tracker -------------------------------------------------- -->
+  <section id="app" hidden>
+    <div class="head-row">
+      <div>
+        <p class="eyebrow">Applications</p>
+        <h1 id="headline">Your job search</h1>
+        <p class="counts" id="counts"></p>
+      </div>
+      <button type="button" class="btn btn-primary" id="add-open">Add application</button>
+    </div>
+
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Search company, role, notes" aria-label="Search applications">
+      <select id="filter-status" aria-label="Filter by status">
+        <option value="all">All statuses</option>
+      </select>
+      <select id="sort" aria-label="Sort">
+        <option value="date_desc">Newest first</option>
+        <option value="date_asc">Oldest first</option>
+        <option value="status">By status</option>
+        <option value="company">By company</option>
+      </select>
+    </div>
+
+    <form id="add-form" class="card add-card" hidden>
+      <p class="eyebrow">New application</p>
+      <div class="add-grid">
+        <label>Company <input name="company" required></label>
+        <label>Role <input name="role" required></label>
+        <label>Job link <input name="job_url" type="url" placeholder="https://"></label>
+        <label>Location <input name="location" placeholder="Remote, Cairo, hybrid…"></label>
+        <label>Date applied <input name="applied_on" type="date"></label>
+        <label>CV sent <input name="cv_name" placeholder="QA CV — Dec 2026"></label>
+        <label>Status
+          <select name="status"></select>
+        </label>
+        <label>Reference <input name="reference" placeholder="optional"></label>
+        <label class="wide">Notes <input name="notes" placeholder="Recruiter name, salary, next step…"></label>
+      </div>
+      <div class="add-actions">
+        <button type="submit" class="btn btn-primary">Save application</button>
+        <button type="button" class="btn btn-quiet" id="add-cancel">Cancel</button>
+        <span class="form-note" id="add-note" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+
+    <div class="table-wrap card">
+      <table id="table">
+        <thead>
+          <tr>
+            <th scope="col">Company</th>
+            <th scope="col">Role</th>
+            <th scope="col">Job link</th>
+            <th scope="col">Applied</th>
+            <th scope="col">CV sent</th>
+            <th scope="col">Status</th>
+            <th scope="col">Notes</th>
+            <th scope="col"><span class="sr">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <p class="empty" id="empty" hidden></p>
+    </div>
+    <p class="muted small">Every change saves straight away. Nothing leaves your Supabase project.</p>
+  </section>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
