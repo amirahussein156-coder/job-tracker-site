@@ -192,7 +192,7 @@
     });
   }
 
-  function openCv(path) {
+  function openCv(path, name) {
     request('/storage/v1/object/sign/cvs/' + path, {
       method: 'POST',
       body: { expiresIn: 600 }
@@ -204,7 +204,7 @@
           var url = URL.createObjectURL(blob);
           var a = document.createElement('a');
           a.href = url;
-          a.download = (path.split('/').pop() || 'cv.pdf');
+          a.download = name || path.split('/').pop() || 'cv.pdf';
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -418,10 +418,14 @@
         });
         dtd.appendChild(dl);
         if (row.cv_path) {
+          var cvName = 'Amira_Hussein_QA_Engineer_CV.pdf';
+          answers.forEach(function (a) {
+            if (/^cv attached$/i.test(a.label || '') && a.value) cvName = a.value;
+          });
           dtd.appendChild(el('p', { class: 'cv-line' }, [
             el('a', {
               href: '#', class: 'cv-link', text: 'Download the CV that was sent (PDF)',
-              onclick: function (e) { e.preventDefault(); openCv(row.cv_path); }
+              onclick: function (e) { e.preventDefault(); openCv(row.cv_path, cvName); }
             })
           ]));
         }
