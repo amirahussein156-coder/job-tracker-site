@@ -65,3 +65,10 @@ drop trigger if exists applications_touch_updated_at on public.applications;
 create trigger applications_touch_updated_at
   before update on public.applications
   for each row execute function public.touch_updated_at();
+
+-- ------------------------------------------------------------------
+-- PostgREST needs explicit privileges on top of RLS
+-- ------------------------------------------------------------------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.applications to authenticated;
+grant usage on type public.application_status to authenticated;
