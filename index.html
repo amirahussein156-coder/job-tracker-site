@@ -61,6 +61,17 @@
       </div>
     </form>
     <p class="auth-note" id="auth-note" role="status" aria-live="polite"></p>
+    <details class="pw-fallback">
+      <summary>Use a password instead</summary>
+      <form id="pw-form" class="auth-form" novalidate>
+        <label for="pw">Password for the email above</label>
+        <div class="auth-row">
+          <input id="pw" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
+          <button type="submit" class="btn" id="pw-signin">Sign in</button>
+        </div>
+      </form>
+      <p class="muted small">Only needed when the email does not arrive.</p>
+    </details>
     <p class="muted small">
       First time? The link creates the account the first time it is used.
       If no email arrives, the project's built-in sender may be rate-limited; see
