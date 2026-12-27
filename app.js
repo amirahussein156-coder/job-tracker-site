@@ -198,7 +198,18 @@
       body: { expiresIn: 600 }
     }).then(function (data) {
       if (!data || !data.signedURL) throw new Error('no link came back');
-      window.open(CFG.SUPABASE_URL + '/storage/v1' + data.signedURL, '_blank', 'noopener');
+      return fetch(CFG.SUPABASE_URL + '/storage/v1' + data.signedURL)
+        .then(function (r) { if (!r.ok) throw new Error('the file did not come back'); return r.blob(); })
+        .then(function (blob) {
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = (path.split('/').pop() || 'cv.pdf');
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 20000);
+        });
     }).catch(function (err) {
       toast('Could not open the CV: ' + (err && err.message ? err.message : 'try again'), true);
     });
@@ -409,7 +420,7 @@
         if (row.cv_path) {
           dtd.appendChild(el('p', { class: 'cv-line' }, [
             el('a', {
-              href: '#', class: 'cv-link', text: 'Open the CV that was sent (PDF)',
+              href: '#', class: 'cv-link', text: 'Download the CV that was sent (PDF)',
               onclick: function (e) { e.preventDefault(); openCv(row.cv_path); }
             })
           ]));
