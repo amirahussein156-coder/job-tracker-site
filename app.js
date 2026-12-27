@@ -16,6 +16,8 @@
   ];
   var STATUS_LABEL = STATUSES.reduce(function (m, s) { m[s.value] = s.label; return m; }, {});
 
+  var authError = '';
+
   var state = {
     session: null,
     email: '',
@@ -159,7 +161,11 @@
   function sendMagicLink(email) {
     return request('/auth/v1/otp', {
       method: 'POST',
-      body: { email: email, create_user: true }
+      body: {
+        email: email,
+        create_user: true,
+        redirect_to: location.origin + location.pathname
+      }
     });
   }
 
@@ -220,8 +226,8 @@
     if (!isConfigured) return;
 
     if (!state.session) {
-      $('#auth-note').textContent = '';
-      $('#auth-note').className = 'auth-note';
+      $('#auth-note').textContent = authError;
+      $('#auth-note').className = 'auth-note' + (authError ? ' err' : '');
       return;
     }
 
@@ -476,6 +482,7 @@
     var button = $('#send-link');
     var email = $('#email').value.trim();
     note.className = 'auth-note';
+    authError = '';
     if (!email) { note.textContent = 'Type the email you applied with.'; note.classList.add('err'); return; }
     button.disabled = true;
     note.textContent = 'Sending…';
@@ -553,6 +560,15 @@
     });
 
     if (!configured()) { render(); return; }
+
+    if (location.hash && location.hash.length > 1) {
+      var hp = new URLSearchParams(location.hash.slice(1));
+      if (hp.get('error')) {
+        authError = hp.get('error_code') === 'otp_expired'
+          ? 'That sign-in link has expired or was already used. Send a new one.'
+          : 'Sign-in did not finish: ' + (hp.get('error_description') || hp.get('error')).replace(/\+/g, ' ');
+      }
+    }
 
     var fromHash = sessionFromHash();
     if (fromHash) {
