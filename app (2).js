@@ -1,0 +1,555 @@
+/* Job tracker — vanilla JS, no build step, no dependencies.
+   Talks to Supabase over its own HTTPS endpoints (Auth + PostgREST),
+   so there is no CDN and nothing external to break. */
+(function () {
+  'use strict';
+
+  var CFG = window.JOB_TRACKER_CONFIG || {};
+  var SESSION_KEY = 'job-tracker.session.v1';
+
+  var STATUSES = [
+    { value: 'applied', label: 'Applied' },
+    { value: 'replied', label: 'Replied' },
+    { value: 'interview', label: 'Interview' },
+    { value: 'rejected', label: 'Rejected' },
+    { value: 'no_answer', label: 'No answer' }
+  ];
+  var STATUS_LABEL = STATUSES.reduce(function (m, s) { m[s.value] = s.label; return m; }, {});
+
+  var state = {
+    session: null,
+    email: '',
+    rows: [],
+    q: '',
+    status: 'all',
+    sort: 'date_desc'
+  };
+
+  /* ---------- tiny helpers ---------- */
+  function $(sel) { return document.querySelector(sel); }
+
+  function el(tag, attrs, kids) {
+    var node = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        if (k === 'text') node.textContent = attrs[k];
+        else if (k === 'html') node.innerHTML = attrs[k];
+        else if (k.slice(0, 2) === 'on') node.addEventListener(k.slice(2), attrs[k]);
+        else if (attrs[k] !== null && attrs[k] !== undefined) node.setAttribute(k, attrs[k]);
+      });
+    }
+    (kids || []).forEach(function (kid) { if (kid) node.appendChild(kid); });
+    return node;
+  }
+
+  function show(node, visible) { if (node) node.hidden = !visible; }
+
+  var toastTimer = null;
+  function toast(message, isError) {
+    var t = $('#toast');
+    t.textContent = message;
+    t.className = 'toast' + (isError ? ' err' : '');
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, isError ? 9000 : 3500);
+  }
+
+  function configured() {
+    return !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY);
+  }
+
+  function base() { return String(CFG.SUPABASE_URL || '').replace(/\/+$/, ''); }
+
+  /* ---------- Supabase plumbing ---------- */
+  function authHeaders() {
+    var headers = {
+      'apikey': CFG.SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json'
+    };
+    // Only send a bearer token once there is a real session. The publishable
+    // key goes in `apikey` alone; that is what it is for.
+    if (state.session && state.session.access_token) {
+      headers['Authorization'] = 'Bearer ' + state.session.access_token;
+    }
+    return headers;
+  }
+
+  function request(path, opts) {
+    opts = opts || {};
+    var init = {
+      method: opts.method || 'GET',
+      headers: Object.assign(authHeaders(), opts.headers || {})
+    };
+    if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
+
+    return fetch(base() + path, init).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null;
+        if (text) { try { data = JSON.parse(text); } catch (e) { data = text; } }
+        if (!res.ok) {
+          var msg = (data && (data.msg || data.message || data.error_description || data.error)) || ('HTTP ' + res.status);
+          if (data && data.hint) msg += ' — ' + data.hint;
+          var err = new Error(msg);
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+
+  /* ---------- session ---------- */
+  function saveSession(s) {
+    state.session = s;
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
+  }
+
+  function clearSession() {
+    state.session = null;
+    state.email = '';
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+
+  function storedSession() {
+    try {
+      var raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      return (s && s.access_token) ? s : null;
+    } catch (e) { return null; }
+  }
+
+  function sessionFromHash() {
+    if (!location.hash || location.hash.length < 2) return null;
+    var p = new URLSearchParams(location.hash.slice(1));
+    var token = p.get('access_token');
+    if (!token) return null;
+    var expiresIn = parseInt(p.get('expires_in') || '0', 10);
+    return {
+      access_token: token,
+      refresh_token: p.get('refresh_token') || '',
+      expires_at: expiresIn ? Math.floor(Date.now() / 1000) + expiresIn : null,
+      token_type: p.get('token_type') || 'bearer'
+    };
+  }
+
+  function needsRefresh(s) {
+    return !!(s && s.expires_at && (Date.now() / 1000) > (s.expires_at - 60));
+  }
+
+  function refreshSession() {
+    if (!state.session || !state.session.refresh_token) return Promise.resolve(false);
+    return request('/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST',
+      body: { refresh_token: state.session.refresh_token }
+    }).then(function (data) {
+      if (!data || !data.access_token) return false;
+      saveSession({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token || state.session.refresh_token,
+        expires_at: data.expires_in ? Math.floor(Date.now() / 1000) + data.expires_in : null,
+        token_type: data.token_type || 'bearer'
+      });
+      return true;
+    }).catch(function () { return false; });
+  }
+
+  function loadEmail() {
+    return request('/auth/v1/user').then(function (user) {
+      if (user && user.email) { state.email = user.email; }
+      return user;
+    }).catch(function () { return null; });
+  }
+
+  function sendMagicLink(email) {
+    return request('/auth/v1/otp', {
+      method: 'POST',
+      body: { email: email, create_user: true }
+    });
+  }
+
+  function signOut() {
+    var done = function () {
+      clearSession();
+      render();
+    };
+    request('/auth/v1/logout', { method: 'POST' }).then(done).catch(done);
+  }
+
+  /* ---------- data ---------- */
+  function loadRows() {
+    return request('/rest/v1/applications?select=*&order=applied_on.desc').then(function (rows) {
+      state.rows = Array.isArray(rows) ? rows : [];
+      renderTable();
+    });
+  }
+
+  function createRow(payload) {
+    return request('/rest/v1/applications', {
+      method: 'POST',
+      headers: { 'Prefer': 'return=representation' },
+      body: payload
+    });
+  }
+
+  function patchRow(id, patch) {
+    return request('/rest/v1/applications?id=eq.' + encodeURIComponent(id), {
+      method: 'PATCH',
+      headers: { 'Prefer': 'return=minimal' },
+      body: patch
+    });
+  }
+
+  function deleteRow(id) {
+    return request('/rest/v1/applications?id=eq.' + encodeURIComponent(id), {
+      method: 'DELETE',
+      headers: { 'Prefer': 'return=minimal' }
+    });
+  }
+
+  /* ---------- rendering ---------- */
+  function render() {
+    var isConfigured = configured();
+    show($('#setup'), !isConfigured);
+    show($('#auth'), isConfigured && !state.session);
+    show($('#app'), isConfigured && !!state.session);
+    show($('#who'), isConfigured && !!state.session);
+    if (state.session) $('#who-email').textContent = state.email || 'signed in';
+    if (!isConfigured) return;
+
+    if (!state.session) {
+      $('#auth-note').textContent = '';
+      $('#auth-note').className = 'auth-note';
+      return;
+    }
+
+    var counts = {};
+    STATUSES.forEach(function (s) { counts[s.value] = 0; });
+    state.rows.forEach(function (r) { if (counts[r.status] !== undefined) counts[r.status] += 1; });
+    var total = state.rows.length;
+    var waiting = (counts.applied || 0) + (counts.no_answer || 0);
+    var parts = [total + (total === 1 ? ' application' : ' applications')];
+    if (waiting) parts.push(waiting + ' still waiting on a reply');
+    if (counts.interview) parts.push(counts.interview + ' interview' + (counts.interview === 1 ? '' : 's'));
+    if (counts.rejected) parts.push(counts.rejected + ' rejected');
+    $('#counts').textContent = parts.join(' · ');
+
+    renderTable();
+  }
+
+  function visibleRows() {
+    var q = state.q.trim().toLowerCase();
+    var rows = state.rows.filter(function (r) {
+      if (state.status !== 'all' && r.status !== state.status) return false;
+      if (!q) return true;
+      return ['company', 'role', 'notes', 'cv_name', 'reference', 'location', 'job_url']
+        .some(function (k) { return (r[k] || '').toLowerCase().indexOf(q) !== -1; });
+    });
+
+    var statusOrder = STATUSES.reduce(function (m, s, i) { m[s.value] = i; return m; }, {});
+    rows.sort(function (a, b) {
+      if (state.sort === 'date_asc' || state.sort === 'date_desc') {
+        var da = a.applied_on || '', db = b.applied_on || '';
+        if (da === db) return (a.company || '').localeCompare(b.company || '');
+        return state.sort === 'date_desc' ? (da < db ? 1 : -1) : (da > db ? 1 : -1);
+      }
+      if (state.sort === 'status') {
+        var sa = statusOrder[a.status] === undefined ? 99 : statusOrder[a.status];
+        var sb = statusOrder[b.status] === undefined ? 99 : statusOrder[b.status];
+        if (sa !== sb) return sa - sb;
+        return (b.applied_on || '').localeCompare(a.applied_on || '');
+      }
+      return (a.company || '').localeCompare(b.company || '');
+    });
+    return rows;
+  }
+
+  function cellInput(row, field, opts) {
+    opts = opts || {};
+    var input = el('input', {
+      type: opts.type || 'text',
+      class: 'cell-input',
+      value: row[field] === null || row[field] === undefined ? '' : row[field],
+      placeholder: opts.placeholder || ''
+    });
+    if (opts.type === 'date') input.value = row[field] || '';
+    input.addEventListener('change', function () { saveField(row, field, input); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+    });
+    return input;
+  }
+
+  function saveField(row, field, input) {
+    var value = input.value;
+    if (field === 'applied_on' && !value) {
+      input.value = row[field] || '';
+      toast('A date is needed for the application.', true);
+      return;
+    }
+    if ((field === 'company' || field === 'role') && !value.trim()) {
+      input.value = row[field] || '';
+      toast(field === 'company' ? 'Company cannot be empty.' : 'Role cannot be empty.', true);
+      return;
+    }
+    if ((row[field] || '') === value) return;
+
+    var patch = {};
+    patch[field] = value === '' ? (field === 'notes' || field === 'reference' || field === 'location' || field === 'job_url' || field === 'cv_name' ? null : value) : value;
+
+    patchRow(row.id, patch).then(function () {
+      row[field] = value === '' ? null : value;
+      input.classList.add('saved');
+      setTimeout(function () { input.classList.remove('saved'); }, 900);
+    }).catch(function (err) {
+      input.classList.add('err');
+      input.value = row[field] || '';
+      toast('Not saved: ' + err.message, true);
+    });
+  }
+
+  function statusSelect(row) {
+    var sel = el('select', { class: 'status-select', 'data-status': row.status });
+    STATUSES.forEach(function (s) {
+      var opt = el('option', { value: s.value, text: s.label });
+      if (s.value === row.status) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.addEventListener('change', function () {
+      var next = sel.value;
+      patchRow(row.id, { status: next }).then(function () {
+        row.status = next;
+        sel.setAttribute('data-status', next);
+        render();
+        toast('Status set to ' + STATUS_LABEL[next] + '.');
+      }).catch(function (err) {
+        sel.value = row.status;
+        toast('Not saved: ' + err.message, true);
+      });
+    });
+    return sel;
+  }
+
+  function renderTable() {
+    var tbody = $('#tbody');
+    tbody.innerHTML = '';
+    var rows = visibleRows();
+
+    rows.forEach(function (row) {
+      var tr = el('tr', { 'data-id': row.id });
+
+      var companyTd = el('td', { class: 'company', 'data-label': 'Company' });
+      companyTd.appendChild(cellInput(row, 'company', { placeholder: 'Company' }));
+      var refInput = cellInput(row, 'reference', { placeholder: 'reference' });
+      refInput.className = 'cell-input sub';
+      refInput.setAttribute('placeholder', 'reference');
+      var refWrap = el('div', { class: 'sub' }, [refInput]);
+      companyTd.appendChild(refWrap);
+      tr.appendChild(companyTd);
+
+      var roleTd = el('td', { class: 'role', 'data-label': 'Role' });
+      roleTd.appendChild(cellInput(row, 'role', { placeholder: 'Role' }));
+      var locInput = cellInput(row, 'location', { placeholder: 'location' });
+      locInput.className = 'cell-input sub';
+      roleTd.appendChild(el('div', { class: 'sub' }, [locInput]));
+      tr.appendChild(roleTd);
+
+      var linkTd = el('td', { 'data-label': 'Job link' });
+      var linkWrap = el('div', { class: 'link-cell' });
+      var urlInput = cellInput(row, 'job_url', { placeholder: 'https://' });
+      linkWrap.appendChild(urlInput);
+      if (row.job_url && /^https?:\/\//i.test(row.job_url)) {
+        linkWrap.appendChild(el('a', {
+          class: 'open', href: row.job_url, target: '_blank', rel: 'noopener noreferrer',
+          title: 'Open the posting', 'aria-label': 'Open the job posting in a new tab', text: '↗'
+        }));
+      }
+      linkTd.appendChild(linkWrap);
+      tr.appendChild(linkTd);
+
+      var dateTd = el('td', { class: 'date', 'data-label': 'Applied' });
+      dateTd.appendChild(cellInput(row, 'applied_on', { type: 'date' }));
+      tr.appendChild(dateTd);
+
+      tr.appendChild(el('td', { 'data-label': 'CV sent' }, [cellInput(row, 'cv_name', { placeholder: 'which CV' })]));
+      tr.appendChild(el('td', { 'data-label': 'Status' }, [statusSelect(row)]));
+      tr.appendChild(el('td', { 'data-label': 'Notes' }, [cellInput(row, 'notes', { placeholder: 'notes' })]));
+
+      var actionsTd = el('td', { class: 'actions' });
+      actionsTd.appendChild(el('button', {
+        type: 'button', class: 'btn-icon', title: 'Delete this application',
+        'aria-label': 'Delete application at ' + (row.company || 'this row'),
+        text: '✕',
+        onclick: function () { confirmDelete(row); }
+      }));
+      tr.appendChild(actionsTd);
+
+      tbody.appendChild(tr);
+    });
+
+    var empty = $('#empty');
+    if (!rows.length) {
+      empty.hidden = false;
+      empty.textContent = state.rows.length
+        ? 'Nothing matches that search or filter.'
+        : 'No applications yet. Use “Add application” to record the first one.';
+    } else {
+      empty.hidden = true;
+    }
+  }
+
+  function confirmDelete(row) {
+    var name = row.company || 'this application';
+    if (!window.confirm('Delete the application at ' + name + '? This cannot be undone.')) return;
+    deleteRow(row.id).then(function () {
+      state.rows = state.rows.filter(function (r) { return r.id !== row.id; });
+      render();
+      toast('Deleted.');
+    }).catch(function (err) {
+      toast('Not deleted: ' + err.message, true);
+    });
+  }
+
+  /* ---------- add form ---------- */
+  function openAddForm() {
+    var form = $('#add-form');
+    form.hidden = false;
+    var statusSelectEl = form.querySelector('[name="status"]');
+    if (!statusSelectEl.options.length) {
+      STATUSES.forEach(function (s) {
+        statusSelectEl.appendChild(el('option', { value: s.value, text: s.label }));
+      });
+    }
+    var dateInput = form.querySelector('[name="applied_on"]');
+    if (!dateInput.value) dateInput.value = new Date().toISOString().slice(0, 10);
+    form.querySelector('[name="company"]').focus();
+  }
+
+  function closeAddForm() {
+    var form = $('#add-form');
+    form.reset();
+    form.hidden = true;
+    $('#add-note').textContent = '';
+  }
+
+  function submitAdd(e) {
+    e.preventDefault();
+    var form = e.target;
+    var note = $('#add-note');
+    note.textContent = '';
+    var get = function (name) { return form.querySelector('[name="' + name + '"]').value.trim(); };
+    var payload = {
+      company: get('company'),
+      role: get('role'),
+      job_url: get('job_url') || null,
+      location: get('location') || null,
+      applied_on: get('applied_on') || null,
+      cv_name: get('cv_name') || null,
+      status: get('status') || 'applied',
+      reference: get('reference') || null,
+      notes: get('notes') || null
+    };
+    if (!payload.company || !payload.role) {
+      note.textContent = 'Company and role are needed.';
+      return;
+    }
+    var button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    createRow(payload).then(function () {
+      closeAddForm();
+      return loadRows();
+    }).then(function () {
+      toast('Application added.');
+    }).catch(function (err) {
+      note.textContent = 'Not saved: ' + err.message;
+    }).then(function () {
+      button.disabled = false;
+    });
+  }
+
+  /* ---------- auth form ---------- */
+  function submitAuth(e) {
+    e.preventDefault();
+    var note = $('#auth-note');
+    var button = $('#send-link');
+    var email = $('#email').value.trim();
+    note.className = 'auth-note';
+    if (!email) { note.textContent = 'Type the email you applied with.'; note.classList.add('err'); return; }
+    button.disabled = true;
+    note.textContent = 'Sending…';
+    sendMagicLink(email).then(function () {
+      note.className = 'auth-note ok';
+      note.textContent = 'Link sent to ' + email + '. Open it on this device and you will land back here signed in.';
+    }).catch(function (err) {
+      note.className = 'auth-note err';
+      note.textContent = 'Could not send the link: ' + err.message;
+    }).then(function () {
+      button.disabled = false;
+    });
+  }
+
+  /* ---------- boot ---------- */
+  function boot() {
+    var form = $('#add-form');
+    form.addEventListener('submit', submitAdd);
+    $('#add-cancel').addEventListener('click', closeAddForm);
+    $('#add-open').addEventListener('click', function () {
+      var f = $('#add-form');
+      if (f.hidden) openAddForm(); else closeAddForm();
+    });
+    $('#auth-form').addEventListener('submit', submitAuth);
+    $('#sign-out').addEventListener('click', signOut);
+
+    var q = $('#q');
+    q.addEventListener('input', function () {
+      state.q = q.value;
+      renderTable();
+    });
+
+    var filter = $('#filter-status');
+    STATUSES.forEach(function (s) { filter.appendChild(el('option', { value: s.value, text: s.label })); });
+    filter.addEventListener('change', function () {
+      state.status = filter.value;
+      renderTable();
+    });
+
+    $('#sort').addEventListener('change', function (e) {
+      state.sort = e.target.value;
+      renderTable();
+    });
+
+    if (!configured()) { render(); return; }
+
+    var fromHash = sessionFromHash();
+    if (fromHash) {
+      saveSession(fromHash);
+      history.replaceState(null, '', location.pathname + location.search);
+    } else {
+      var stored = storedSession();
+      if (stored) saveSession(stored);
+    }
+
+    var ready = Promise.resolve();
+    if (state.session && needsRefresh(state.session)) {
+      ready = refreshSession().then(function (ok) { if (!ok) clearSession(); });
+    }
+
+    ready.then(function () {
+      if (!state.session) { render(); return; }
+      return loadEmail().then(function (user) {
+        if (!user) { clearSession(); render(); return; }
+        render();
+        return loadRows();
+      });
+    }).catch(function (err) {
+      render();
+      toast('Could not reach Supabase: ' + err.message, true);
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
