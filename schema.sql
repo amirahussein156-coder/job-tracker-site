@@ -28,9 +28,14 @@ create table if not exists public.applications (
   status      public.application_status not null default 'applied',
   notes       text,
   reference   text,
+  answers     jsonb not null default '[]'::jsonb,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+
+-- Older projects: add the column if it is not there yet.
+alter table public.applications
+  add column if not exists answers jsonb not null default '[]'::jsonb;
 
 create index if not exists applications_user_applied_idx
   on public.applications (user_id, applied_on desc);
