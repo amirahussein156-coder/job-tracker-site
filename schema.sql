@@ -29,6 +29,7 @@ create table if not exists public.applications (
   notes       text,
   reference   text,
   answers     jsonb not null default '[]'::jsonb,
+  cv_path     text,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
@@ -39,6 +40,23 @@ alter table public.applications
 
 create index if not exists applications_user_applied_idx
   on public.applications (user_id, applied_on desc);
+
+-- ------------------------------------------------------------------
+-- CV storage: a private bucket, one folder per user.
+-- Nothing in it is public; a signed-in user can only reach their own folder.
+insert into storage.buckets (id, name, public)
+values ('cvs', 'cvs', false)
+on conflict (id) do nothing;
+
+drop policy if exists "own cvs read" on storage.objects;
+create policy "own cvs read" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'cvs' and name like auth.uid()::text || '/%');
+
+drop policy if exists "own cvs insert" on storage.objects;
+create policy "own cvs insert" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'cvs' and name like auth.uid()::text || '/%');
 
 -- ------------------------------------------------------------------
 -- Row Level Security: a signed-in user sees only their own rows.
