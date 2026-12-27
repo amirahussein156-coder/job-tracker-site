@@ -188,7 +188,7 @@
   function loadRows() {
     return request('/rest/v1/applications?select=*&order=applied_on.desc').then(function (rows) {
       state.rows = Array.isArray(rows) ? rows : [];
-      renderTable();
+      render();
     });
   }
 
