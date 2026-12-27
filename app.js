@@ -16,8 +16,6 @@
   ];
   var STATUS_LABEL = STATUSES.reduce(function (m, s) { m[s.value] = s.label; return m; }, {});
 
-  var authError = '';
-
   var state = {
     session: null,
     email: '',
@@ -161,11 +159,14 @@
   function sendMagicLink(email) {
     return request('/auth/v1/otp', {
       method: 'POST',
-      body: {
-        email: email,
-        create_user: true,
-        redirect_to: location.origin + location.pathname
-      }
+      body: { email: email, create_user: true }
+    });
+  }
+
+  function signInWithPassword(email, password) {
+    return request('/auth/v1/token?grant_type=password', {
+      method: 'POST',
+      body: { email: email, password: password }
     });
   }
 
@@ -219,8 +220,8 @@
     if (!isConfigured) return;
 
     if (!state.session) {
-      $('#auth-note').textContent = authError;
-      $('#auth-note').className = 'auth-note' + (authError ? ' err' : '');
+      $('#auth-note').textContent = '';
+      $('#auth-note').className = 'auth-note';
       return;
     }
 
@@ -475,7 +476,6 @@
     var button = $('#send-link');
     var email = $('#email').value.trim();
     note.className = 'auth-note';
-    authError = '';
     if (!email) { note.textContent = 'Type the email you applied with.'; note.classList.add('err'); return; }
     button.disabled = true;
     note.textContent = 'Sending…';
@@ -490,6 +490,37 @@
     });
   }
 
+  function submitPassword(e) {
+    e.preventDefault();
+    var note = $('#auth-note');
+    var email = $('#email').value.trim();
+    var pw = $('#pw').value;
+    if (!email || !pw) {
+      note.className = 'auth-note err';
+      note.textContent = 'Type your email and password.';
+      return;
+    }
+    note.className = 'auth-note';
+    note.textContent = 'Signing in\u2026';
+    signInWithPassword(email, pw).then(function (data) {
+      if (!data || !data.access_token) throw new Error('no session returned');
+      saveSession({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token || '',
+        expires_at: data.expires_in ? Math.floor(Date.now() / 1000) + data.expires_in : null,
+        token_type: data.token_type || 'bearer'
+      });
+      $('#pw').value = '';
+      return loadEmail().then(function () {
+        render();
+        return loadRows();
+      });
+    }).catch(function (err) {
+      note.className = 'auth-note err';
+      note.textContent = 'Could not sign in: ' + (err && err.message ? err.message : 'check the password');
+    });
+  }
+
   /* ---------- boot ---------- */
   function boot() {
     var form = $('#add-form');
@@ -500,6 +531,7 @@
       if (f.hidden) openAddForm(); else closeAddForm();
     });
     $('#auth-form').addEventListener('submit', submitAuth);
+    $('#pw-form').addEventListener('submit', submitPassword);
     $('#sign-out').addEventListener('click', signOut);
 
     var q = $('#q');
@@ -521,15 +553,6 @@
     });
 
     if (!configured()) { render(); return; }
-
-    if (location.hash && location.hash.length > 1) {
-      var hp = new URLSearchParams(location.hash.slice(1));
-      if (hp.get('error')) {
-        authError = hp.get('error_code') === 'otp_expired'
-          ? 'That sign-in link has expired or was already used. Send a new one.'
-          : 'Sign-in did not finish: ' + (hp.get('error_description') || hp.get('error')).replace(/\+/g, ' ');
-      }
-    }
 
     var fromHash = sessionFromHash();
     if (fromHash) {
