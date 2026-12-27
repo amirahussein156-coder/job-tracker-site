@@ -189,3 +189,6 @@ td.date input { font-size: 13px; }
   tbody td.actions::before { content: ""; }
   .head-row { align-items: flex-start; }
 }
+
+/* hidden must win over display:flex etc. */
+[hidden] { display: none !important; }
