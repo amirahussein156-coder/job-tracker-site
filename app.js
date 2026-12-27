@@ -383,6 +383,20 @@
       tr.appendChild(el('td', { 'data-label': 'Status' }, [statusSelect(row)]));
       tr.appendChild(el('td', { 'data-label': 'Notes' }, [cellInput(row, 'notes', { placeholder: 'notes' })]));
 
+      var answers = Array.isArray(row.answers) ? row.answers : [];
+      var detailTr = null;
+      if (answers.length) {
+        detailTr = el('tr', { class: 'detail-row', hidden: 'hidden' });
+        var dtd = el('td', { colspan: '8' });
+        var dl = el('dl', { class: 'answers' });
+        answers.forEach(function (a) {
+          dl.appendChild(el('dt', { text: a.label || '' }));
+          dl.appendChild(el('dd', { text: a.value || 'not recorded' }));
+        });
+        dtd.appendChild(dl);
+        detailTr.appendChild(dtd);
+      }
+
       var actionsTd = el('td', { class: 'actions' });
       actionsTd.appendChild(el('button', {
         type: 'button', class: 'btn-icon', title: 'Delete this application',
@@ -390,9 +404,22 @@
         text: '✕',
         onclick: function () { confirmDelete(row); }
       }));
+      if (detailTr) {
+        actionsTd.insertBefore(el('button', {
+          type: 'button', class: 'btn-icon', text: '\u25B8',
+          title: 'Show what was submitted',
+          'aria-label': 'Show what was submitted for ' + (row.company || 'this application'),
+          onclick: function (e) {
+            var opening = detailTr.hidden;
+            detailTr.hidden = !opening;
+            e.currentTarget.textContent = opening ? '\u25BE' : '\u25B8';
+          }
+        }), actionsTd.firstChild);
+      }
       tr.appendChild(actionsTd);
 
       tbody.appendChild(tr);
+      if (detailTr) tbody.appendChild(detailTr);
     });
 
     var empty = $('#empty');
