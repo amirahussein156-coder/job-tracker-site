@@ -192,6 +192,18 @@
     });
   }
 
+  function openCv(path) {
+    request('/storage/v1/object/sign/cvs/' + path, {
+      method: 'POST',
+      body: { expiresIn: 600 }
+    }).then(function (data) {
+      if (!data || !data.signedURL) throw new Error('no link came back');
+      window.open(CFG.SUPABASE_URL + '/storage/v1' + data.signedURL, '_blank', 'noopener');
+    }).catch(function (err) {
+      toast('Could not open the CV: ' + (err && err.message ? err.message : 'try again'), true);
+    });
+  }
+
   function createRow(payload) {
     return request('/rest/v1/applications', {
       method: 'POST',
@@ -394,6 +406,14 @@
           dl.appendChild(el('dd', { text: a.value || 'not recorded' }));
         });
         dtd.appendChild(dl);
+        if (row.cv_path) {
+          dtd.appendChild(el('p', { class: 'cv-line' }, [
+            el('a', {
+              href: '#', class: 'cv-link', text: 'Open the CV that was sent (PDF)',
+              onclick: function (e) { e.preventDefault(); openCv(row.cv_path); }
+            })
+          ]));
+        }
         detailTr.appendChild(dtd);
       }
 
