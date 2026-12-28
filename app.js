@@ -446,18 +446,16 @@
 
       var companyTd = el('td', { class: 'company', 'data-label': 'Company' });
       companyTd.appendChild(cellInput(row, 'company', { placeholder: 'Company' }));
-      var refInput = cellInput(row, 'reference', { placeholder: 'reference' });
-      refInput.className = 'cell-input sub';
-      refInput.setAttribute('placeholder', 'reference');
-      var refWrap = el('div', { class: 'sub' }, [refInput]);
-      companyTd.appendChild(refWrap);
+      if (row.reference) {
+        companyTd.appendChild(el('div', { class: 'sub sub-text', text: row.reference }));
+      }
       tr.appendChild(companyTd);
 
       var roleTd = el('td', { class: 'role', 'data-label': 'Role' });
-      roleTd.appendChild(cellInput(row, 'role', { placeholder: 'Role' }));
-      var locInput = cellInput(row, 'location', { placeholder: 'location' });
-      locInput.className = 'cell-input sub';
-      roleTd.appendChild(el('div', { class: 'sub' }, [locInput]));
+      roleTd.appendChild(el('div', { class: 'role-text', text: row.role || '' }));
+      if (row.location) {
+        roleTd.appendChild(el('div', { class: 'sub sub-text', text: row.location }));
+      }
       tr.appendChild(roleTd);
 
       var linkTd = el('td', { 'data-label': 'Job link' });
@@ -525,6 +523,18 @@
       dtd.appendChild(el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'Job link' }),
         cellInput(row, 'job_url', { placeholder: 'https://' })
+      ]));
+      dtd.appendChild(el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'Role' }),
+        cellInput(row, 'role', { placeholder: 'Role' })
+      ]));
+      dtd.appendChild(el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'Location' }),
+        cellInput(row, 'location', { placeholder: 'location' })
+      ]));
+      dtd.appendChild(el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'Reference' }),
+        cellInput(row, 'reference', { placeholder: 'reference' })
       ]));
       dtd.appendChild(el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'CV sent' }),
