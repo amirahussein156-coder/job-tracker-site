@@ -336,6 +336,8 @@
     if (waiting) parts.push(waiting + ' still waiting on a reply');
     if (counts.interview) parts.push(counts.interview + ' interview' + (counts.interview === 1 ? '' : 's'));
     if (counts.rejected) parts.push(counts.rejected + ' rejected');
+    var pending = state.rows.filter(function (r) { return r.status === 'to_apply'; }).length;
+    if (pending) parts.push(pending + ' waiting on your decision');
     $('#counts').textContent = parts.join(' · ');
 
     renderTable();
@@ -749,6 +751,7 @@
       return loadEmail().then(function (user) {
         if (!user) { clearSession(); render(); return; }
         render();
+        loadMessages();
         return loadRows();
       });
     }).catch(function (err) {
