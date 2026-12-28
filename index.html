@@ -135,6 +135,7 @@
             <th scope="col">Applied</th>
             <th scope="col">CV sent</th>
             <th scope="col">Status</th>
+            <th scope="col">Decision</th>
             <th scope="col">Notes</th>
             <th scope="col"><span class="sr">Actions</span></th>
           </tr>
@@ -142,6 +143,20 @@
         <tbody id="tbody"></tbody>
       </table>
       <p class="empty" id="empty" hidden></p>
+
+      <section id="talk" class="card talk-card" hidden>
+        <p class="eyebrow">Talk to me</p>
+        <h2>Messages</h2>
+        <p class="muted small">Write here and it reaches me. My replies appear in this list.</p>
+        <ul class="msg-list" id="msg-list"></ul>
+        <form id="msg-form" class="auth-form" novalidate>
+          <label for="msg-body">Your message</label>
+          <div class="auth-row">
+            <input id="msg-body" name="message" type="text" placeholder="Type a message" autocomplete="off" required>
+            <button type="submit" class="btn btn-primary" id="msg-send">Send</button>
+          </div>
+        </form>
+      </section>
     </div>
     <p class="muted small">Every change saves straight away. Nothing leaves your Supabase project.</p>
   </section>
