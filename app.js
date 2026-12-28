@@ -218,8 +218,54 @@
     });
   }
 
+  function renderThread(msgs, list) {
+    if (!list) return;
+    list.innerHTML = '';
+    if (!msgs.length) {
+      list.appendChild(el('li', { class: 'msg msg-empty', text: 'Nothing about this job yet.' }));
+      return;
+    }
+    msgs.forEach(function (m) {
+      var li = el('li', { class: 'msg ' + (m.author === 'agent' ? 'from-agent' : 'from-her') });
+      li.appendChild(el('p', { class: 'msg-body', text: m.body }));
+      li.appendChild(el('span', {
+        class: 'msg-meta',
+        text: (m.author === 'agent' ? 'Me' : 'You') + ' \u00b7 ' + fmtWhen(m.created_at)
+      }));
+      list.appendChild(li);
+    });
+  }
+
+  function loadRowMessages(applicationId, list) {
+    if (!applicationId) return Promise.resolve();
+    return request('/rest/v1/messages?select=id,author,body,created_at&application_id=eq.' +
+        encodeURIComponent(applicationId) + '&order=created_at.asc')
+      .then(function (rows) { renderThread(Array.isArray(rows) ? rows : [], list); })
+      .catch(function () {});
+  }
+
+  function submitRowMessage(e, row, list) {
+    e.preventDefault();
+    var input = e.target.querySelector('input');
+    var body = (input.value || '').trim();
+    if (!body) return;
+    input.disabled = true;
+    request('/rest/v1/messages', {
+      method: 'POST',
+      headers: { 'Prefer': 'return=minimal' },
+      body: { body: body, author: 'user', application_id: row.id }
+    }).then(function () {
+      input.value = '';
+      input.disabled = false;
+      return loadRowMessages(row.id, list);
+    }).catch(function (err) {
+      input.disabled = false;
+      toast('Could not send that: ' + (err && err.message ? err.message : 'try again'), true);
+    });
+  }
+
   function loadMessages() {
-    return request('/rest/v1/messages?select=id,author,body,created_at&order=created_at.asc')
+    return request('/rest/v1/messages?select=id,author,body,created_at&application_id=is.null&order=created_at.asc')
       .then(function (rows) { renderMessages(Array.isArray(rows) ? rows : []); })
       .catch(function () {});
   }
@@ -586,6 +632,19 @@
         el('span', { class: 'detail-label', text: 'Notes' }),
         cellInput(row, 'notes')
       ]));
+
+      var rowList = el('ul', { class: 'msg-list msg-list-small' });
+      var rowForm = el('form', { class: 'thread-form' }, [
+        el('input', { type: 'text', placeholder: 'Ask about this job', autocomplete: 'off' }),
+        el('button', { type: 'submit', class: 'btn-mini', text: 'Send' })
+      ]);
+      rowForm.addEventListener('submit', function (e) { submitRowMessage(e, row, rowList); });
+      dtd.appendChild(el('div', { class: 'thread' }, [
+        el('h4', { class: 'thread-title', text: 'Messages about this job' }),
+        rowList,
+        rowForm
+      ]));
+      detailTr.__thread = rowList;
       detailTr.appendChild(dtd);
 
       var actionsTd = el('td', { class: 'actions' });
@@ -604,6 +663,7 @@
             var opening = detailTr.hidden;
             detailTr.hidden = !opening;
             e.currentTarget.textContent = opening ? '\u25BE' : '\u25B8';
+            if (opening && detailTr.__thread) loadRowMessages(row.id, detailTr.__thread);
           }
         }), actionsTd.firstChild);
       }
