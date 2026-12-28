@@ -461,6 +461,26 @@
     return input;
   }
 
+function cellSelect(row, field, options) {
+  var sel = el('select', { class: 'cell-input cell-select' });
+  sel.appendChild(el('option', { value: '', text: '\u2014' }));
+  options.forEach(function (v) {
+    var opt = el('option', { value: v, text: v });
+    if (row[field] === v) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  if (!row[field]) sel.value = '';
+  sel.addEventListener('change', function () { saveField(row, field, sel); });
+  return sel;
+}
+
+function cellTextarea(row, field) {
+  var ta = el('textarea', { class: 'cell-input cell-textarea', rows: 4, placeholder: 'Paste the job description' });
+  ta.value = row[field] === null || row[field] === undefined ? '' : row[field];
+  ta.addEventListener('change', function () { saveField(row, field, ta); });
+  return ta;
+}
+
   function saveField(row, field, input) {
     var value = input.value;
     if (field === 'applied_on' && !value) {
@@ -476,10 +496,15 @@
     if ((row[field] || '') === value) return;
 
     var patch = {};
-    patch[field] = value === '' ? (field === 'notes' || field === 'reference' || field === 'location' || field === 'job_url' || field === 'cv_name' ? null : value) : value;
+ var textFields = ['notes', 'reference', 'location', 'job_url', 'cv_name', 'employment_type', 'work_arrangement', 'required_skills', 'experience_level', 'ats_tool', 'job_description'];
+ if (field === 'ats_score') {
+   patch[field] = value === '' ? null : Number(value);
+ } else {
+   patch[field] = value === '' ? (textFields.indexOf(field) !== -1 ? null : value) : value;
+ }
 
     patchRow(row.id, patch).then(function () {
-      row[field] = value === '' ? null : value;
+      row[field] = patch[field];
       input.classList.add('saved');
       setTimeout(function () { input.classList.remove('saved'); }, 900);
     }).catch(function (err) {
@@ -617,7 +642,7 @@
         cellInput(row, 'role')
       ]));
       dtd.appendChild(el('div', { class: 'detail-field' }, [
-        el('span', { class: 'detail-label', text: 'Location' }),
+        el('span', { class: 'detail-label', text: 'Job location' }),
         cellInput(row, 'location')
       ]));
       dtd.appendChild(el('div', { class: 'detail-field' }, [
@@ -632,6 +657,38 @@
         el('span', { class: 'detail-label', text: 'Notes' }),
         cellInput(row, 'notes')
       ]));
+
+    dtd.appendChild(el('div', { class: 'detail-section' }, [
+      el('h4', { class: 'thread-title', text: 'From the job description' }),
+      el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'Employment type' }),
+        cellSelect(row, 'employment_type', ['Full time', 'Part time', 'Contract', 'Internship'])
+      ]),
+      el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'Work arrangement' }),
+        cellSelect(row, 'work_arrangement', ['Remote', 'Hybrid', 'On site'])
+      ]),
+      el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'Required skills' }),
+        cellInput(row, 'required_skills', { placeholder: 'Comma separated' })
+      ]),
+      el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'Experience level' }),
+        cellInput(row, 'experience_level')
+      ]),
+      el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'ATS match score' }),
+        cellInput(row, 'ats_score', { type: 'number' })
+      ]),
+      el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'ATS tool' }),
+        cellInput(row, 'ats_tool')
+      ]),
+      el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'Job description' }),
+        cellTextarea(row, 'job_description')
+      ])
+    ]));
 
       var rowList = el('ul', { class: 'msg-list msg-list-small' });
       var rowForm = el('form', { class: 'thread-form' }, [
