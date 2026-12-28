@@ -529,7 +529,7 @@
       if (row.status === 'to_apply') {
         dtd.appendChild(el('p', {
           class: 'draft-note',
-          text: 'Draft for your review. Nothing has been submitted. A dash is a value only you can give \u2014 send it in the message box below, then tap Apply or Don\u2019t.'
+          text: 'Draft for your review. Nothing has been submitted. A dash marks a value only you can give. Send it in the message box below, then tap Apply or Don\u2019t.'
         }));
       }
       dtd.appendChild(el('div', { class: 'detail-field' }, [
