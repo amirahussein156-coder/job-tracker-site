@@ -412,6 +412,12 @@ tbody td input[type="date"] { width: 128px; }
   background: #FCFBF8;
 }
 .detail-section .detail-field:first-of-type { margin-top: 6px; }
+.detail-section .detail-field { align-items: start; }
+.detail-section .cell-input { border-color: var(--line); background: #fff; min-height: 34px; }
+.detail-section .cell-input:hover { border-color: var(--purple-soft); }
+.detail-section .cell-input:focus { border-color: var(--purple); }
+.detail-section .cell-select { max-width: 220px; }
+.detail-section .cell-textarea { min-height: 110px; background: #fff; }
 .cell-select { max-width: 220px; }
 .cell-textarea {
   min-height: 96px;
