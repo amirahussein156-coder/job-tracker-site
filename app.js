@@ -305,6 +305,7 @@
           var a = document.createElement('a');
           a.href = url;
           a.download = name || path.split('/').pop() || 'cv.pdf';
+          if (!/\.pdf$/i.test(a.download)) a.download += '.pdf';
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -539,10 +540,7 @@
         dtd.appendChild(dl);
       }
         if (row.cv_path) {
-          var cvName = 'Amira_Hussein_QA_Engineer_CV.pdf';
-          answers.forEach(function (a) {
-            if (/^cv attached$/i.test(a.label || '') && a.value) cvName = a.value;
-          });
+          var cvName = row.cv_name || 'Amira Hussein - CV';
           dtd.appendChild(el('p', { class: 'cv-line' }, [
             el('a', {
               href: '#', class: 'cv-link', text: 'View the CV here',
