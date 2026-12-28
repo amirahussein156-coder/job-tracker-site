@@ -95,3 +95,17 @@ create trigger applications_touch_updated_at
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on public.applications to authenticated;
 grant usage on type public.application_status to authenticated;
+
+
+-- ------------------------------------------------------------------
+-- Added 29 Dec: the job description fields.
+-- Table grants already cover new columns; RLS is unchanged.
+-- ------------------------------------------------------------------
+alter table public.applications
+  add column if not exists employment_type text,
+  add column if not exists work_arrangement text,
+  add column if not exists required_skills text,
+  add column if not exists experience_level text,
+  add column if not exists ats_score numeric,
+  add column if not exists ats_tool text,
+  add column if not exists job_description text;
