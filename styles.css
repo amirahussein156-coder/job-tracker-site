@@ -401,3 +401,24 @@ tbody td input[type="date"] { width: 128px; }
   border-radius: 10px;
   background: var(--card);
 }
+
+
+/* ---------- job description block ---------- */
+.detail-section {
+  margin: 20px 0 0;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #FCFBF8;
+}
+.detail-section .detail-field:first-of-type { margin-top: 6px; }
+.cell-select { max-width: 220px; }
+.cell-textarea {
+  min-height: 96px;
+  line-height: 1.5;
+  resize: vertical;
+  font: inherit;
+  font-size: 13px;
+  background: #F7F5F0;
+}
+.cell-textarea:hover { background: #fff; }
