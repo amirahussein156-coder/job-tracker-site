@@ -312,3 +312,13 @@ tbody td input[type="date"] { width: 128px; }
   overflow-wrap: anywhere;
 }
 .link-cell a.host { white-space: normal; overflow-wrap: anywhere; max-width: 180px; }
+
+/* ---------- the job link can never reach the date field ---------- */
+.link-cell { max-width: 150px; overflow: hidden; }
+.link-cell a.host {
+  display: block;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
