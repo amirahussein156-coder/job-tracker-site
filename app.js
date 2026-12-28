@@ -445,7 +445,7 @@
       var tr = el('tr', { 'data-id': row.id });
 
       var companyTd = el('td', { class: 'company', 'data-label': 'Company' });
-      companyTd.appendChild(cellInput(row, 'company', { placeholder: 'Company' }));
+      companyTd.appendChild(el('div', { class: 'company-text', text: row.company || '' }));
       if (row.reference) {
         companyTd.appendChild(el('div', { class: 'sub sub-text', text: row.reference }));
       }
@@ -523,6 +523,10 @@
       dtd.appendChild(el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'Job link' }),
         cellInput(row, 'job_url', { placeholder: 'https://' })
+      ]));
+      dtd.appendChild(el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'Company' }),
+        cellInput(row, 'company', { placeholder: 'Company' })
       ]));
       dtd.appendChild(el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'Role' }),
