@@ -372,3 +372,32 @@ tbody td input[type="date"] { width: 128px; }
 .cv-modal-actions a { color: var(--purple); font-size: 13px; font-weight: 600; text-decoration: none; }
 .cv-modal-actions a:hover { text-decoration: underline; }
 #cv-frame { flex: 1; width: 100%; border: 0; background: var(--paper); }
+
+/* ---------- per-job thread ---------- */
+.thread {
+  margin: 18px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #FCFBF8;
+  max-width: 720px;
+}
+.thread-title {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  letter-spacing: .02em;
+}
+.msg-list-small { max-height: 220px; margin-bottom: 10px; }
+.msg-list-small .msg { max-width: 88%; padding: 8px 12px; }
+.thread-form { display: flex; gap: 8px; }
+.thread-form input {
+  flex: 1;
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
