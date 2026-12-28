@@ -230,7 +230,7 @@
       li.appendChild(el('p', { class: 'msg-body', text: m.body }));
       li.appendChild(el('span', {
         class: 'msg-meta',
-        text: (m.author === 'agent' ? 'Me' : 'You') + ' \u00b7 ' + fmtWhen(m.created_at)
+        text: (m.author === 'agent' ? 'Assistant' : 'You') + ' \u00b7 ' + fmtWhen(m.created_at)
       }));
       list.appendChild(li);
     });
@@ -283,7 +283,7 @@
       li.appendChild(el('p', { class: 'msg-body', text: m.body }));
       li.appendChild(el('span', {
         class: 'msg-meta',
-        text: (m.author === 'agent' ? 'Me' : 'You') + ' · ' + fmtWhen(m.created_at)
+        text: (m.author === 'agent' ? 'Assistant' : 'You') + ' · ' + fmtWhen(m.created_at)
       }));
       list.appendChild(li);
     });
