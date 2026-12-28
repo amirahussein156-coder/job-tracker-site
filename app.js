@@ -524,7 +524,7 @@
         }
       dtd.appendChild(el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'Job link' }),
-        cellInput(row, 'job_url', { placeholder: 'https://' })
+        cellInput(row, 'job_url')
       ]));
       if (row.status === 'to_apply') {
         dtd.appendChild(el('p', {
@@ -534,27 +534,27 @@
       }
       dtd.appendChild(el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'Company' }),
-        cellInput(row, 'company', { placeholder: 'Company' })
+        cellInput(row, 'company')
       ]));
       dtd.appendChild(el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'Role' }),
-        cellInput(row, 'role', { placeholder: 'Role' })
+        cellInput(row, 'role')
       ]));
       dtd.appendChild(el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'Location' }),
-        cellInput(row, 'location', { placeholder: 'location' })
+        cellInput(row, 'location')
       ]));
       dtd.appendChild(el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'Reference' }),
-        cellInput(row, 'reference', { placeholder: 'reference' })
+        cellInput(row, 'reference')
       ]));
       dtd.appendChild(el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'CV sent' }),
-        cellInput(row, 'cv_name', { placeholder: 'which CV' })
+        cellInput(row, 'cv_name')
       ]));
       dtd.appendChild(el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'Notes' }),
-        cellInput(row, 'notes', { placeholder: 'notes' })
+        cellInput(row, 'notes')
       ]));
       detailTr.appendChild(dtd);
 
