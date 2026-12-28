@@ -165,5 +165,17 @@
 
 <script src="config.js"></script>
 <script src="app.js"></script>
+  <div id="cv-modal" class="cv-modal" hidden>
+    <div class="cv-modal-box" role="dialog" aria-modal="true" aria-labelledby="cv-modal-title">
+      <div class="cv-modal-bar">
+        <strong id="cv-modal-title">CV</strong>
+        <span class="cv-modal-actions">
+          <a id="cv-modal-open" href="#" target="_blank" rel="noopener">Open in a new tab</a>
+          <button type="button" id="cv-modal-close" class="btn-icon" aria-label="Close the viewer">✕</button>
+        </span>
+      </div>
+      <iframe id="cv-frame" title="CV"></iframe>
+    </div>
+  </div>
 </body>
 </html>
