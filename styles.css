@@ -298,3 +298,9 @@ tbody td.actions .btn-icon + .btn-icon { margin-left: 2px; }
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
+
+/* ---------- keep the row cells inside their columns ---------- */
+tbody td select { min-width: 112px; }
+tbody td input[type="date"] { width: 128px; }
+.link-cell { max-width: 200px; }
+.link-cell a.host { display: inline-block; max-width: 190px; }
