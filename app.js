@@ -264,6 +264,34 @@
     });
   }
 
+  function closeCv() {
+    var modal = $('#cv-modal');
+    var frame = $('#cv-frame');
+    if (frame) frame.removeAttribute('src');
+    if (modal) modal.hidden = true;
+  }
+
+  function viewCv(path, name) {
+    var modal = $('#cv-modal');
+    var frame = $('#cv-frame');
+    if (!modal || !frame) { openCv(path, name); return; }
+    $('#cv-modal-title').textContent = name || 'CV';
+    frame.removeAttribute('src');
+    modal.hidden = false;
+    request('/storage/v1/object/sign/cvs/' + path, {
+      method: 'POST',
+      body: { expiresIn: 900 }
+    }).then(function (data) {
+      if (!data || !data.signedURL) throw new Error('no link came back');
+      var url = CFG.SUPABASE_URL + '/storage/v1' + data.signedURL;
+      $('#cv-modal-open').href = url;
+      frame.src = url;
+    }).catch(function (err) {
+      closeCv();
+      toast('Could not open the CV: ' + (err && err.message ? err.message : 'try again'), true);
+    });
+  }
+
   function openCv(path, name) {
     request('/storage/v1/object/sign/cvs/' + path, {
       method: 'POST',
@@ -517,7 +545,11 @@
           });
           dtd.appendChild(el('p', { class: 'cv-line' }, [
             el('a', {
-              href: '#', class: 'cv-link', text: 'Download the CV that was sent (PDF)',
+              href: '#', class: 'cv-link', text: 'View the CV here',
+              onclick: function (e) { e.preventDefault(); viewCv(row.cv_path, cvName); }
+            }),
+            el('a', {
+              href: '#', class: 'cv-link cv-link-alt', text: 'Download it',
               onclick: function (e) { e.preventDefault(); openCv(row.cv_path, cvName); }
             })
           ]));
@@ -729,6 +761,15 @@
     $('#auth-form').addEventListener('submit', submitAuth);
     $('#pw-form').addEventListener('submit', submitPassword);
     $('#msg-form').addEventListener('submit', submitMessage);
+    var cvClose = $('#cv-modal-close');
+    if (cvClose) cvClose.addEventListener('click', closeCv);
+    var cvModal = $('#cv-modal');
+    if (cvModal) {
+      cvModal.addEventListener('click', function (e) { if (e.target === cvModal) closeCv(); });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && cvModal && !cvModal.hidden) closeCv();
+    });
     $('#sign-out').addEventListener('click', signOut);
 
     var q = $('#q');
