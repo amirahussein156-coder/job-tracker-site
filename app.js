@@ -8,6 +8,7 @@
   var SESSION_KEY = 'job-tracker.session.v1';
 
   var STATUSES = [
+    { value: 'to_apply', label: 'To apply' },
     { value: 'applied', label: 'Applied' },
     { value: 'replied', label: 'Replied' },
     { value: 'interview', label: 'Interview' },
@@ -186,9 +187,80 @@
 
   /* ---------- data ---------- */
   function loadRows() {
-    return request('/rest/v1/applications?select=*&order=applied_on.desc').then(function (rows) {
+    return request('/rest/v1/applications?select=*&order=applied_on.desc.nullslast').then(function (rows) {
       state.rows = Array.isArray(rows) ? rows : [];
       render();
+    });
+  }
+
+  function fmtWhen(iso) {
+    if (!iso) return '';
+    try {
+      return new Date(iso).toLocaleString(undefined, {
+        day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+      });
+    } catch (e) { return ''; }
+  }
+
+  function shortHost(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return url; }
+  }
+
+  function setDecision(row, value) {
+    var decidedAt = new Date().toISOString();
+    patchRow(row.id, { decision: value, decided_at: decidedAt }).then(function () {
+      row.decision = value;
+      row.decided_at = decidedAt;
+      renderTable();
+      toast(value === 'apply' ? 'Sent: apply to this one' : 'Sent: do not apply');
+    }).catch(function (err) {
+      toast('Could not save that: ' + (err && err.message ? err.message : 'try again'), true);
+    });
+  }
+
+  function loadMessages() {
+    return request('/rest/v1/messages?select=id,author,body,created_at&order=created_at.asc')
+      .then(function (rows) { renderMessages(Array.isArray(rows) ? rows : []); })
+      .catch(function () {});
+  }
+
+  function renderMessages(msgs) {
+    var list = $('#msg-list');
+    if (!list) return;
+    list.innerHTML = '';
+    if (!msgs.length) {
+      list.appendChild(el('li', { class: 'msg msg-empty', text: 'No messages yet. Write one below.' }));
+      return;
+    }
+    msgs.forEach(function (m) {
+      var li = el('li', { class: 'msg ' + (m.author === 'agent' ? 'from-agent' : 'from-her') });
+      li.appendChild(el('p', { class: 'msg-body', text: m.body }));
+      li.appendChild(el('span', {
+        class: 'msg-meta',
+        text: (m.author === 'agent' ? 'Me' : 'You') + ' · ' + fmtWhen(m.created_at)
+      }));
+      list.appendChild(li);
+    });
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function submitMessage(e) {
+    e.preventDefault();
+    var input = $('#msg-body');
+    var body = input.value.trim();
+    if (!body) return;
+    input.disabled = true;
+    request('/rest/v1/messages', {
+      method: 'POST',
+      headers: { 'Prefer': 'return=minimal' },
+      body: { body: body, author: 'user' }
+    }).then(function () {
+      input.value = '';
+      input.disabled = false;
+      return loadMessages();
+    }).catch(function (err) {
+      input.disabled = false;
+      toast('Could not send that: ' + (err && err.message ? err.message : 'try again'), true);
     });
   }
 
@@ -245,6 +317,7 @@
     show($('#auth'), isConfigured && !state.session);
     show($('#app'), isConfigured && !!state.session);
     show($('#who'), isConfigured && !!state.session);
+    show($('#talk'), isConfigured && !!state.session);
     if (state.session) $('#who-email').textContent = state.email || 'signed in';
     if (!isConfigured) return;
 
@@ -387,13 +460,14 @@
 
       var linkTd = el('td', { 'data-label': 'Job link' });
       var linkWrap = el('div', { class: 'link-cell' });
-      var urlInput = cellInput(row, 'job_url', { placeholder: 'https://' });
-      linkWrap.appendChild(urlInput);
       if (row.job_url && /^https?:\/\//i.test(row.job_url)) {
         linkWrap.appendChild(el('a', {
-          class: 'open', href: row.job_url, target: '_blank', rel: 'noopener noreferrer',
-          title: 'Open the posting', 'aria-label': 'Open the job posting in a new tab', text: '↗'
+          class: 'open host', href: row.job_url, target: '_blank', rel: 'noopener noreferrer',
+          title: row.job_url, 'aria-label': 'Open the job posting in a new tab',
+          text: shortHost(row.job_url) + ' ↗'
         }));
+      } else {
+        linkWrap.appendChild(el('span', { class: 'muted small', text: 'no link' }));
       }
       linkTd.appendChild(linkWrap);
       tr.appendChild(linkTd);
@@ -404,19 +478,38 @@
 
       tr.appendChild(el('td', { 'data-label': 'CV sent' }, [cellInput(row, 'cv_name', { placeholder: 'which CV' })]));
       tr.appendChild(el('td', { 'data-label': 'Status' }, [statusSelect(row)]));
+
+      var decisionTd = el('td', { class: 'decision', 'data-label': 'Decision' });
+      decisionTd.appendChild(el('div', { class: 'decision-btns' }, [
+        el('button', {
+          type: 'button', class: 'btn-mini' + (row.decision === 'apply' ? ' on' : ''), text: 'Apply',
+          title: 'Ask me to apply to this one',
+          onclick: function () { setDecision(row, 'apply'); }
+        }),
+        el('button', {
+          type: 'button', class: 'btn-mini' + (row.decision === 'skip' ? ' on' : ''), text: 'Don’t',
+          title: 'Tell me not to apply to this one',
+          onclick: function () { setDecision(row, 'skip'); }
+        })
+      ]));
+      if (row.decision && row.decided_at) {
+        decisionTd.appendChild(el('span', { class: 'sub decided', text: fmtWhen(row.decided_at) }));
+      }
+      tr.appendChild(decisionTd);
+
       tr.appendChild(el('td', { 'data-label': 'Notes' }, [cellInput(row, 'notes', { placeholder: 'notes' })]));
 
       var answers = Array.isArray(row.answers) ? row.answers : [];
-      var detailTr = null;
+      var detailTr = el('tr', { class: 'detail-row', hidden: 'hidden' });
+      var dtd = el('td', { colspan: '9' });
       if (answers.length) {
-        detailTr = el('tr', { class: 'detail-row', hidden: 'hidden' });
-        var dtd = el('td', { colspan: '8' });
         var dl = el('dl', { class: 'answers' });
         answers.forEach(function (a) {
           dl.appendChild(el('dt', { text: a.label || '' }));
           dl.appendChild(el('dd', { text: a.value || 'not recorded' }));
         });
         dtd.appendChild(dl);
+      }
         if (row.cv_path) {
           var cvName = 'Amira_Hussein_QA_Engineer_CV.pdf';
           answers.forEach(function (a) {
@@ -429,8 +522,11 @@
             })
           ]));
         }
-        detailTr.appendChild(dtd);
-      }
+      dtd.appendChild(el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'Job link' }),
+        cellInput(row, 'job_url', { placeholder: 'https://' })
+      ]));
+      detailTr.appendChild(dtd);
 
       var actionsTd = el('td', { class: 'actions' });
       actionsTd.appendChild(el('button', {
@@ -582,6 +678,7 @@
       $('#pw').value = '';
       return loadEmail().then(function () {
         render();
+        loadMessages();
         return loadRows();
       });
     }).catch(function (err) {
@@ -601,6 +698,7 @@
     });
     $('#auth-form').addEventListener('submit', submitAuth);
     $('#pw-form').addEventListener('submit', submitPassword);
+    $('#msg-form').addEventListener('submit', submitMessage);
     $('#sign-out').addEventListener('click', signOut);
 
     var q = $('#q');
@@ -657,6 +755,8 @@
       render();
       toast('Could not reach Supabase: ' + err.message, true);
     });
+
+    setInterval(function () { if (state.session) loadMessages(); }, 20000);
   }
 
   if (document.readyState === 'loading') {
