@@ -8,7 +8,7 @@
   var SESSION_KEY = 'job-tracker.session.v1';
 
   var STATUSES = [
-    { value: 'to_apply', label: 'To apply' },
+    { value: 'to_apply', label: 'Not applied' },
     { value: 'applied', label: 'Applied' },
     { value: 'replied', label: 'Replied' },
     { value: 'interview', label: 'Interview' },
@@ -337,7 +337,7 @@
     if (counts.interview) parts.push(counts.interview + ' interview' + (counts.interview === 1 ? '' : 's'));
     if (counts.rejected) parts.push(counts.rejected + ' rejected');
     var pending = state.rows.filter(function (r) { return r.status === 'to_apply'; }).length;
-    if (pending) parts.push(pending + ' waiting on your decision');
+    if (pending) parts.push(pending + ' not applied');
     $('#counts').textContent = parts.join(' · ');
 
     renderTable();
@@ -504,7 +504,9 @@
         var dl = el('dl', { class: 'answers' });
         answers.forEach(function (a) {
           dl.appendChild(el('dt', { text: a.label || '' }));
-          dl.appendChild(el('dd', { text: a.value || 'not recorded' }));
+          dl.appendChild(a.value
+            ? el('dd', { text: a.value })
+            : el('dd', { class: 'answer-empty', text: '\u2014' }));
         });
         dtd.appendChild(dl);
       }
@@ -524,6 +526,12 @@
         el('span', { class: 'detail-label', text: 'Job link' }),
         cellInput(row, 'job_url', { placeholder: 'https://' })
       ]));
+      if (row.status === 'to_apply') {
+        dtd.appendChild(el('p', {
+          class: 'draft-note',
+          text: 'Draft for your review. Nothing has been submitted. A dash is a value only you can give \u2014 send it in the message box below, then tap Apply or Don\u2019t.'
+        }));
+      }
       dtd.appendChild(el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'Company' }),
         cellInput(row, 'company', { placeholder: 'Company' })
