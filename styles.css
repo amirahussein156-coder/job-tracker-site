@@ -335,3 +335,40 @@ tbody td input[type="date"] { width: 128px; }
   color: var(--ink);
   max-width: 70ch;
 }
+
+/* ---------- CV viewer ---------- */
+.cv-link + .cv-link { margin-left: 18px; }
+.cv-link-alt { font-weight: 500; }
+.cv-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(25, 19, 32, .55);
+}
+.cv-modal-box {
+  width: min(940px, 100%);
+  height: min(88vh, 920px);
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(25, 19, 32, .35);
+}
+.cv-modal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.cv-modal-actions { display: flex; align-items: center; gap: 14px; }
+.cv-modal-actions a { color: var(--purple); font-size: 13px; font-weight: 600; text-decoration: none; }
+.cv-modal-actions a:hover { text-decoration: underline; }
+#cv-frame { flex: 1; width: 100%; border: 0; background: var(--paper); }
