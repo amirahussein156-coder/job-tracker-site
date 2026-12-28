@@ -322,3 +322,16 @@ tbody td input[type="date"] { width: 128px; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---------- draft rows ---------- */
+.answer-empty { color: var(--ink-soft); }
+.draft-note {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--lime);
+  background: #FBFDF1;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  max-width: 70ch;
+}
