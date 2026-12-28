@@ -478,7 +478,6 @@
       dateTd.appendChild(cellInput(row, 'applied_on', { type: 'date' }));
       tr.appendChild(dateTd);
 
-      tr.appendChild(el('td', { 'data-label': 'CV sent' }, [cellInput(row, 'cv_name', { placeholder: 'which CV' })]));
       tr.appendChild(el('td', { 'data-label': 'Status' }, [statusSelect(row)]));
 
       var decisionTd = el('td', { class: 'decision', 'data-label': 'Decision' });
@@ -499,11 +498,10 @@
       }
       tr.appendChild(decisionTd);
 
-      tr.appendChild(el('td', { 'data-label': 'Notes' }, [cellInput(row, 'notes', { placeholder: 'notes' })]));
 
       var answers = Array.isArray(row.answers) ? row.answers : [];
       var detailTr = el('tr', { class: 'detail-row', hidden: 'hidden' });
-      var dtd = el('td', { colspan: '9' });
+      var dtd = el('td', { colspan: '7' });
       if (answers.length) {
         var dl = el('dl', { class: 'answers' });
         answers.forEach(function (a) {
@@ -527,6 +525,14 @@
       dtd.appendChild(el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'Job link' }),
         cellInput(row, 'job_url', { placeholder: 'https://' })
+      ]));
+      dtd.appendChild(el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'CV sent' }),
+        cellInput(row, 'cv_name', { placeholder: 'which CV' })
+      ]));
+      dtd.appendChild(el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'Notes' }),
+        cellInput(row, 'notes', { placeholder: 'notes' })
       ]));
       detailTr.appendChild(dtd);
 
