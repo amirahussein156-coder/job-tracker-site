@@ -681,6 +681,10 @@ function cellTextarea(row, field) {
         cellInput(row, 'ats_score', { type: 'number' })
       ]),
       el('div', { class: 'detail-field' }, [
+        el('span', { class: 'detail-label', text: 'ATS grade' }),
+        cellInput(row, 'ats_grade', { placeholder: 'A, B, C' })
+      ]),
+      el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'ATS tool' }),
         cellInput(row, 'ats_tool')
       ]),
