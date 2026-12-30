@@ -662,7 +662,7 @@ function cellTextarea(row, field) {
       el('h4', { class: 'thread-title', text: 'From the job description' }),
       el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'Employment type' }),
-        cellSelect(row, 'employment_type', ['Full time', 'Part time', 'Contract', 'Internship'])
+        cellSelect(row, 'employment_type', ['Full time', 'Part time', 'Contract', 'Full time, contractor', 'Internship'])
       ]),
       el('div', { class: 'detail-field' }, [
         el('span', { class: 'detail-label', text: 'Work arrangement' }),
